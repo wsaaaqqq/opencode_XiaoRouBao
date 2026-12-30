@@ -46,7 +46,7 @@ object NoPCUpdate {
     private data class Manifest(
         val versionCode: Int,
         val versionName: String,
-        val apkUrl: String,
+        val apkUrls: List<String>,
         val sha256: String?,
     )
     data class Candidate(val source: String, val apkUrl: String, val sha256: String?)
@@ -73,11 +73,23 @@ object NoPCUpdate {
             val text = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(text)
             val code = json.optInt("versionCode", 0).takeIf { it > 0 } ?: return null
-            val apkUrl = json.optString("apkUrl", "").trim().takeIf { it.isNotEmpty() } ?: return null
+            val base = URL(source.manifestUrl)
+            val urls = buildList {
+                json.optString("apkUrl", "").trim().takeIf { it.isNotEmpty() }?.let {
+                    add(URL(base, it).toString())
+                }
+                json.optJSONArray("mirrorUrls")?.let { mirrors ->
+                    for (index in 0 until mirrors.length()) {
+                        val value = mirrors.optString(index, "").trim()
+                        if (value.isNotEmpty()) add(URL(base, value).toString())
+                    }
+                }
+            }.distinct()
+            if (urls.isEmpty()) return null
             Manifest(
                 versionCode = code,
                 versionName = json.optString("versionName", ""),
-                apkUrl = URL(URL(source.manifestUrl), apkUrl).toString(),
+                apkUrls = urls,
                 sha256 = json.optString("sha256", "").trim().takeIf { it.isNotEmpty() },
             )
         } finally {
@@ -99,8 +111,19 @@ object NoPCUpdate {
         if (newest <= BuildConfig.VERSION_CODE) return@withContext null
         val winners = available.filter { it.second.versionCode == newest }
         val versionName = winners.firstOrNull()?.second?.versionName.orEmpty()
-        val candidates = winners.map { (source, manifest) ->
-            Candidate(source = source.name, apkUrl = manifest.apkUrl, sha256 = manifest.sha256)
+        val candidates = mutableListOf<Candidate>()
+        for ((source, manifest) in winners) {
+            for ((index, url) in manifest.apkUrls.withIndex()) {
+                if (candidates.none { candidate -> candidate.apkUrl == url }) {
+                    candidates.add(
+                        Candidate(
+                            source = if (index == 0) source.name else "${source.name} mirror",
+                            apkUrl = url,
+                            sha256 = manifest.sha256,
+                        ),
+                    )
+                }
+            }
         }
         Update(newest, versionName, candidates)
     }
