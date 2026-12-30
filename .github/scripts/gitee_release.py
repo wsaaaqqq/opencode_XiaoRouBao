@@ -2,11 +2,12 @@
 """Create/update the Gitee release and upload the APK asset using GITEE_TOKEN."""
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
 
 apk_path, tag, version_name, version_code, sha, expected_url = sys.argv[1:7]
 owner = os.environ.get("GITEE_OWNER", "haitao666")
@@ -84,37 +85,57 @@ for item in (detail or {}).get("attach_files") or []:
                 method="DELETE",
             )
 
-# Upload APK as multipart/form-data.
-boundary = "----nopc" + uuid.uuid4().hex
-with open(apk_path, "rb") as f:
-    apk_bytes = f.read()
-parts = [
-    (
-        f"--{boundary}\r\n"
-        f"Content-Disposition: form-data; name=\"file\"; filename=\"{asset_name}\"\r\n"
-        "Content-Type: application/vnd.android.package-archive\r\n\r\n"
-    ).encode(),
-    apk_bytes,
-    f"\r\n--{boundary}--\r\n".encode(),
-]
+# Upload APK with curl streaming. Gitee can be slow for ~50 MB assets from CI,
+# so do not buffer the whole file in Python or use a short socket timeout.
 upload_url = f"{api}/releases/{release_id}/attach_files?access_token={urllib.parse.quote(token)}"
-req = urllib.request.Request(
-    upload_url,
-    data=b"".join(parts),
-    method="POST",
-    headers={
-        "Authorization": f"token {token}",
-        "Content-Type": f"multipart/form-data; boundary={boundary}",
-        "Accept": "application/json",
-    },
-)
-try:
-    with urllib.request.urlopen(req, timeout=300) as r:
-        result = json.loads(r.read().decode())
-except urllib.error.HTTPError as e:
-    raise SystemExit(
-        f"Gitee attach upload failed: HTTP {e.code}: {e.read().decode(errors='replace')[:500]}"
+apk_abs = os.path.abspath(apk_path)
+with tempfile.TemporaryDirectory(prefix="gitee-upload-") as tmp:
+    config_path = os.path.join(tmp, "curl.cfg")
+    response_path = os.path.join(tmp, "response.json")
+    fd = os.open(config_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as config:
+        config.write(f'url = "{upload_url}"\n')
+        config.write(f'header = "Authorization: token {token}"\n')
+        config.write('header = "Accept: application/json"\n')
+        config.write(
+            f'form = "file=@{apk_abs};filename={asset_name};type=application/vnd.android.package-archive"\n'
+        )
+    proc = subprocess.run(
+        [
+            "curl",
+            "-sS",
+            "--fail-with-body",
+            "--connect-timeout",
+            "30",
+            "--max-time",
+            "1800",
+            "--retry",
+            "3",
+            "--retry-delay",
+            "10",
+            "--retry-all-errors",
+            "--config",
+            config_path,
+            "-X",
+            "POST",
+            "-o",
+            response_path,
+        ],
+        capture_output=True,
+        text=True,
     )
+    body = ""
+    if os.path.exists(response_path):
+        with open(response_path, "r", errors="replace") as f:
+            body = f.read()
+    if proc.returncode != 0:
+        raise SystemExit(
+            f"Gitee attach upload failed (curl exit {proc.returncode}): {proc.stderr[:500]} {body[:500]}"
+        )
+    try:
+        result = json.loads(body)
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"Gitee attach upload returned non-JSON: {body[:500]} ({e})")
 
 _, detail = request(f"{api}/releases/{release_id}")
 files = (detail or {}).get("attach_files") or []
