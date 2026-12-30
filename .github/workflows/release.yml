@@ -1,21 +1,9 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      versionName:
-        description: "Release version name, e.g. 0.1.48"
-        required: true
-        type: string
-      versionCode:
-        description: "Integer versionCode, must be greater than the previous release"
-        required: true
-        type: string
-      prerelease:
-        description: "Mark GitHub release as prerelease"
-        required: false
-        default: false
-        type: boolean
 
 concurrency:
   group: release
@@ -29,8 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      OC_VERSION_NAME: ${{ inputs.versionName }}
-      OC_VERSION_CODE: ${{ inputs.versionCode }}
       GH_TOKEN: ${{ github.token }}
       GITEE_OWNER: haitao666
       GITEE_REPO: opencode_XiaoRouBao
@@ -59,12 +45,37 @@ jobs:
       - name: Prefer Google's Maven Central mirror
         run: install -Dm644 .github/gradle/maven-mirror.init.gradle.kts "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-mirror.init.gradle.kts"
 
-      - name: Validate version code
+      - name: Compute next version
+        shell: bash
         run: |
-          if ! [[ "$OC_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
-            echo "versionCode must be a positive integer" >&2
+          set -euo pipefail
+          VERSION_NAME="$(sed -n 's/^VERSION_NAME=//p' version.properties | head -n1)"
+          VERSION_CODE="$(sed -n 's/^VERSION_CODE=//p' version.properties | head -n1)"
+          if ! [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "VERSION_NAME must look like X.Y.Z in version.properties" >&2
             exit 1
           fi
+          MAJOR="${BASH_REMATCH[1]}"
+          MINOR="${BASH_REMATCH[2]}"
+          CURRENT_PATCH="${BASH_REMATCH[3]}"
+          if ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "VERSION_CODE must be a positive integer in version.properties" >&2
+            exit 1
+          fi
+          PATCH=$((10#${CURRENT_PATCH} + 1))
+          NEXT_CODE=$((10#${VERSION_CODE} + 1))
+          NEXT_NAME="${MAJOR}.${MINOR}.${PATCH}"
+          while git rev-parse -q --verify "refs/tags/v${NEXT_NAME}" >/dev/null 2>&1; do
+            PATCH=$((PATCH + 1))
+            NEXT_CODE=$((NEXT_CODE + 1))
+            NEXT_NAME="${MAJOR}.${MINOR}.${PATCH}"
+          done
+          {
+            echo "OC_VERSION_NAME=${NEXT_NAME}"
+            echo "OC_VERSION_CODE=${NEXT_CODE}"
+            echo "TAG=v${NEXT_NAME}"
+          } >> "$GITHUB_ENV"
+          echo "Next release: v${NEXT_NAME} (${NEXT_CODE})"
 
       - name: Build benchmark APK
         run: ./gradlew :app:assembleBenchmark --no-daemon
@@ -73,7 +84,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v${OC_VERSION_NAME}"
           APK="nopc-latest.apk"
           cp app/build/outputs/apk/benchmark/app-benchmark.apk "$APK"
           SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
@@ -93,11 +103,13 @@ jobs:
             "sha256": "${SHA}"
           }
           JSON
-          echo "TAG=${TAG}" >> "$GITHUB_ENV"
-          echo "APK=${APK}" >> "$GITHUB_ENV"
-          echo "SHA=${SHA}" >> "$GITHUB_ENV"
-          echo "GITHUB_URL=${GITHUB_URL}" >> "$GITHUB_ENV"
-          echo "GITEE_URL=${GITEE_URL}" >> "$GITHUB_ENV"
+          printf 'VERSION_NAME=%s\nVERSION_CODE=%s\n' "$OC_VERSION_NAME" "$OC_VERSION_CODE" > version.properties
+          {
+            echo "APK=${APK}"
+            echo "SHA=${SHA}"
+            echo "GITHUB_URL=${GITHUB_URL}"
+            echo "GITEE_URL=${GITEE_URL}"
+          } >> "$GITHUB_ENV"
 
       - name: Commit version manifest and tag locally
         shell: bash
@@ -105,16 +117,14 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add version.json
+          git add version.json version.properties
           if git diff --cached --quiet; then
-            echo "version.json unchanged"
+            echo "release files unchanged"
           else
-            git commit -m "release: ${TAG} (${OC_VERSION_NAME})"
+            git commit -m "release: ${TAG} (${OC_VERSION_NAME}) [skip ci]"
           fi
-          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
-            git tag -a "${TAG}" -m "Release ${TAG}"
-          fi
-          # Publish only the tag first; main's version.json is pushed after both
+          git tag -a "${TAG}" -m "Release ${TAG}"
+          # Publish only the tag first; main's version files are pushed after both
           # release assets exist so clients never see a manifest pointing at a missing APK.
           git push origin "refs/tags/${TAG}"
 
@@ -122,12 +132,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PRERELEASE_FLAG=""
-          if [ "${{ inputs.prerelease }}" = "true" ]; then PRERELEASE_FLAG="--prerelease"; fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --title "$TAG" --notes "小肉包 Android ${OC_VERSION_NAME} (${OC_VERSION_CODE})" $PRERELEASE_FLAG
+            gh release create "$TAG" "$APK" --title "$TAG" --notes "小肉包 Android ${OC_VERSION_NAME} (${OC_VERSION_CODE})"
           fi
 
       - name: Sync Gitee release and upload APK
@@ -139,7 +147,7 @@ jobs:
           git push gitee "refs/tags/${TAG}"
           python3 .github/scripts/gitee_release.py "$APK" "$TAG" "$OC_VERSION_NAME" "$OC_VERSION_CODE" "$SHA" "$GITEE_URL"
 
-      - name: Backfill Gitee mirror URL if token was not configured
+      - name: Skip Gitee sync when token was not configured
         if: ${{ env.GITEE_TOKEN == '' }}
         run: echo "GITEE_TOKEN is not set; skipped Gitee release sync"
 
