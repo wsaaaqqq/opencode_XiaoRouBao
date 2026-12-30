@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the 小肉包 icon's pink background (splash icon backdrop). -->
+    <color name="ic_launcher_background">#FFB9C6</color>
+    <color name="brand_launch_background">#FFC0CE</color>
+    <color name="launch_background">#FFFFFF</color>
+</resources>
