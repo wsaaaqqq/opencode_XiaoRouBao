@@ -2,6 +2,9 @@ plugins {
     id("opencode.android.application")
 }
 
+// Release builds only ship the arm64 phone ABI; debug builds also include x86_64 for emulators.
+val arm64Only = providers.environmentVariable("OC_ARM64_ONLY").orNull == "true"
+
 // The languages the app is translated into (docs/translating.md).
 val appLanguages = listOf(
     "en", "am", "az", "bg", "bn", "bs", "ca", "cs", "da", "de", "dz", "el", "es", "et", "fi", "fo",
@@ -17,7 +20,7 @@ android {
         // NoPC ships to one phone (arm64) and runs on x86_64 emulators for checks; the other
         // ABIs only made the APK bigger.
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += if (arm64Only) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
         }
         // CI stamps builds so testers can tell them apart: the version code (each build installs
         // over the last), the release's version (OC_VERSION_NAME) for releases, else the short

@@ -15,7 +15,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       GH_TOKEN: ${{ github.token }}
       GITEE_OWNER: haitao666
@@ -78,6 +78,8 @@ jobs:
           echo "Next release: v${NEXT_NAME} (${NEXT_CODE})"
 
       - name: Build benchmark APK
+        env:
+          OC_ARM64_ONLY: "true"
         run: ./gradlew :app:assembleBenchmark --no-daemon
 
       - name: Prepare release asset and manifest

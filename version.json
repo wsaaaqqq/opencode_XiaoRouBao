@@ -1,9 +1,9 @@
 {
-  "versionCode": 49,
-  "versionName": "0.1.48",
-  "apkUrl": "https://github.com/wsaaaqqq/opencode_XiaoRouBao/releases/download/v0.1.48/nopc-latest.apk",
+  "versionCode": 50,
+  "versionName": "0.1.49",
+  "apkUrl": "https://github.com/wsaaaqqq/opencode_XiaoRouBao/releases/download/v0.1.49/xiaoroubao-latest.apk",
   "mirrorUrls": [
-    "https://gitee.com/haitao666/opencode_XiaoRouBao/releases/download/v0.1.48/nopc-latest.apk"
+    "https://gitee.com/haitao666/opencode_XiaoRouBao/releases/download/v0.1.49/xiaoroubao-latest.apk"
   ],
-  "sha256": "7d0abbad8f2739b02ecd0ddb7f8437d2fa15432c26cd8e8bc578578eeb010762"
+  "sha256": "2ecf825ce55ff862749938af034c476e986ba8c607f8e9de203464f2bf7eeda7"
 }
