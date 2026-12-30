@@ -84,7 +84,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="nopc-latest.apk"
+          APK="xiaoroubao-latest.apk"
           cp app/build/outputs/apk/benchmark/app-benchmark.apk "$APK"
           SHA="$(sha256sum "$APK" | cut -d' ' -f1)"
           GITHUB_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${APK}"

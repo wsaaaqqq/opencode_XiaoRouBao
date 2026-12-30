@@ -206,7 +206,7 @@ object NoPCUpdate {
     /** Probes both sources, downloads from the fastest, and falls back to the other on failure. */
     suspend fun download(context: Context, update: Update): File? = withContext(Dispatchers.IO) {
         val directory = File(context.cacheDir, "updates").apply { mkdirs() }
-        val target = File(directory, "nopc-update.apk")
+        val target = File(directory, "xiaoroubao-update.apk")
         val probes = coroutineScope {
             update.candidates.map { candidate -> async { probe(candidate) } }.awaitAll()
         }
