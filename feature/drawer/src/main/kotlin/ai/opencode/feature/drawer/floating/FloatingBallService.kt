@@ -1,6 +1,9 @@
 package ai.opencode.feature.drawer.floating
 
 import ai.opencode.core.log.AppLog
+import ai.opencode.core.sharing.Handedness
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.OpenCodeAppTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.feature.drawer.R
@@ -265,8 +268,16 @@ class FloatingBallService : Service() {
             gravity = Gravity.TOP or Gravity.START
             val maxX = max(0, screenWidth - ballSize)
             val maxY = max(statusBarHeight, screenHeight - navBarHeight - ballSize)
-            ballX = prefs.getInt(KEY_X, maxX).coerceIn(0, maxX)
+            val handedness = shared(SharedKeys.handedness).value
+            val defaultX = if (handedness == Handedness.Left) 0 else maxX
+            val savedX = if (prefs.getString(KEY_HANDEDNESS, null) == handedness.name) {
+                prefs.getInt(KEY_X, defaultX)
+            } else {
+                defaultX
+            }
+            ballX = savedX.coerceIn(0, maxX)
             ballY = prefs.getInt(KEY_Y, (screenHeight - ballSize) / 2).coerceIn(statusBarHeight, maxY)
+            prefs.edit().putString(KEY_HANDEDNESS, handedness.name).apply()
             x = ballX
             y = ballY
         }
@@ -483,5 +494,6 @@ class FloatingBallService : Service() {
         private const val PREFS = "nopc_floating_ball"
         private const val KEY_X = "ball_x"
         private const val KEY_Y = "ball_y"
+        private const val KEY_HANDEDNESS = "ball_handedness"
     }
 }

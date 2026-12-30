@@ -3,7 +3,9 @@ package ai.opencode.devtools
 import ai.opencode.core.diagnostics.DiagnosticsEvent
 import ai.opencode.core.diagnostics.DiagnosticsRecorder
 import ai.opencode.core.log.AppLog
+import ai.opencode.core.sharing.Handedness
 import ai.opencode.core.sharing.shared
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.OpenCodeTheme
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -27,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -66,6 +69,7 @@ fun DebugLogBubble(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
+        val handedness = LocalHandedness.current
         val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val bubblePx = with(density) { BubbleSize.toPx() }
         val marginPx = with(density) { EdgeMargin.toPx() }
@@ -73,8 +77,8 @@ fun DebugLogBubble(modifier: Modifier = Modifier) {
         val safeTop = safe.getTop(density).toFloat() + marginPx
         val safeRight = constraints.maxWidth - safe.getRight(density, direction).toFloat() - marginPx
         val safeBottom = constraints.maxHeight - safe.getBottom(density).toFloat() - marginPx
-        // Starts at the end, vertically centred (the old CenterEnd placement), offset from there.
-        val baseX = constraints.maxWidth - bubblePx
+        // Starts on the side matching the one-handed preference, vertically centred, offset from there.
+        val baseX = if (handedness == Handedness.Left) 0f else constraints.maxWidth - bubblePx
         val baseY = (constraints.maxHeight - bubblePx) / 2f
         fun clamp(dx: Float, dy: Float): Offset {
             val minX = safeLeft - baseX
@@ -88,6 +92,10 @@ fun DebugLogBubble(modifier: Modifier = Modifier) {
         }
         val offsetX = rememberSaveable { mutableFloatStateOf(0f) }
         val offsetY = rememberSaveable { mutableFloatStateOf(0f) }
+        LaunchedEffect(handedness) {
+            offsetX.floatValue = 0f
+            offsetY.floatValue = 0f
+        }
         Box(
             Modifier
                 .offset {

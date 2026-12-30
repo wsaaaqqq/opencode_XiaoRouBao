@@ -3,8 +3,10 @@
 package ai.opencode.feature.drawer.container
 
 import ai.opencode.core.motion.rememberFrameDurationSeconds
+import ai.opencode.core.sharing.Handedness
 import ai.opencode.core.ui.LocalDrawerKeyboardSignals
 import ai.opencode.core.ui.LocalDrawerPanExclusion
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.catchup.CatchUpMetrics
@@ -254,9 +256,10 @@ fun SessionDrawerContainer(
     // Android: the phone's drawer is a Material modal drawer. It slides in over the session, which
     // stays put under a scrim.
     val modal = sidebarShown == null
-    // The phone's drawer is anchored to the trailing edge (the right, in LTR) for one-handed use;
-    // the tablet's sidebar stays on the leading side.
-    val drawerAtEnd = modal
+    // The phone's drawer is anchored to the edge matching the one-handed preference; the tablet's
+    // sidebar stays on the leading side.
+    val leftHanded = LocalHandedness.current == Handedness.Left
+    val drawerAtEnd = modal && !leftHanded
     val scrimColor = if (modal) MaterialTheme.colorScheme.scrim.copy(alpha = MODAL_SCRIM_ALPHA) else DrawerScrim.color(isDark, colors.highContrast)
     val closeDrawerDescription = stringResource(R.string.drawer_close_description)
     val chromeBackground = if (isDark) Color(0.04f, 0.04f, 0.04f, 1f) else colors.userBubble

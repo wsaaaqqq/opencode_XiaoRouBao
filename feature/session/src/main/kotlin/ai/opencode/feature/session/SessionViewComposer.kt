@@ -6,6 +6,7 @@ import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.MotionSpring
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.Handedness
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.server.ServerSharedKeys
 import ai.opencode.core.sharing.shared
@@ -13,6 +14,7 @@ import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
 import ai.opencode.core.ui.drawerPanHorizontalScroller
 import ai.opencode.core.ui.LocalDrawerKeyboardSignals
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeNotice
 import ai.opencode.core.ui.OpenCodeNoticePresence
@@ -1052,7 +1054,7 @@ private fun SessionComposerEnv.ComposerAreaContent(modifier: Modifier) {
             HiddenUnderComposerPanel(
                 host.composerPanelCovers,
                 Modifier
-                    .align(Alignment.TopEnd)
+                    .align(if (LocalHandedness.current == Handedness.Left) Alignment.TopStart else Alignment.TopEnd)
                     // Above a resting orb too, which stands where the pills would.
                     .offset(y = -(48 + pillGap + host.orbClearance).dp),
             ) {
@@ -2088,9 +2090,15 @@ private fun SessionComposerEnv.Composer() {
                                 ) {
                                     // The + sits beside the voice button; collapsed mid-run the trailing
                                     // control is Stop, so dictation keeps its home beside it too.
-                                    AttachmentButton()
-                                    if (composerControls.secondaryMic != ComposerControls.MicPlacement.none) SecondaryMicButton()
-                                    TrailingButton(composerControls.trailing)
+                                    if (LocalHandedness.current == Handedness.Left) {
+                                        TrailingButton(composerControls.trailing)
+                                        if (composerControls.secondaryMic != ComposerControls.MicPlacement.none) SecondaryMicButton()
+                                        AttachmentButton()
+                                    } else {
+                                        AttachmentButton()
+                                        if (composerControls.secondaryMic != ComposerControls.MicPlacement.none) SecondaryMicButton()
+                                        TrailingButton(composerControls.trailing)
+                                    }
                                 }
                             }
                         }

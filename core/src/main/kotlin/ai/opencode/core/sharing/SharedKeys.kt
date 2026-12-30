@@ -28,6 +28,9 @@ object SharedKeys {
         storage = SharedStorageKind.AppStorage,
     )
 
+    /** Settings › Appearance › One-handed mode. Right by default. */
+    val handedness = SharedKey.appStorage("handedness", Handedness.Right)
+
     /** Whether an iPad-wide window shows the sessions sidebar (large-screen Android: list-detail pane). On by default. */
     val sidebarShown = SharedKey.appStorage("sidebar-shown", true)
 

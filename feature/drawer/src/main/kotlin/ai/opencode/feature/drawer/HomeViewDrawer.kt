@@ -4,6 +4,7 @@ import ai.opencode.core.R as CoreR
 import ai.opencode.core.motion.MotionRole
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.sharing.ExperimentalFeature
+import ai.opencode.core.sharing.Handedness
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.OpenCodeSurfaces
@@ -27,6 +28,7 @@ import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
 import ai.opencode.core.ui.OpenCodeNotice
 import ai.opencode.core.ui.OpenCodeNoticePresence
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
@@ -527,28 +529,46 @@ fun HomeDrawer(
                     )
                 }
                 if (bottomAnchored) {
+                    val leftHanded = LocalHandedness.current == Handedness.Left
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer, modifier = Modifier.weight(1f), compact = true)
-                        FloatingBallQuickButton()
-                        DebugBubbleQuickButton(
-                            on = debugBubble,
-                            onToggle = { store.send(HomeFeature.Action.DebugBubbleChanged(!debugBubble)) },
-                        )
-                        DrawerFooterSettings(onOpenSettings = viewState::openSettings)
+                        if (leftHanded) {
+                            FloatingBallQuickButton()
+                            DebugBubbleQuickButton(
+                                on = debugBubble,
+                                onToggle = { store.send(HomeFeature.Action.DebugBubbleChanged(!debugBubble)) },
+                            )
+                            DrawerFooterSettings(onOpenSettings = viewState::openSettings)
+                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer, modifier = Modifier.weight(1f), compact = true)
+                        } else {
+                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer, modifier = Modifier.weight(1f), compact = true)
+                            FloatingBallQuickButton()
+                            DebugBubbleQuickButton(
+                                on = debugBubble,
+                                onToggle = { store.send(HomeFeature.Action.DebugBubbleChanged(!debugBubble)) },
+                            )
+                            DrawerFooterSettings(onOpenSettings = viewState::openSettings)
+                        }
                     }
                 } else {
+                    val leftHanded = LocalHandedness.current == Handedness.Left
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer)
-                        Spacer(Modifier.weight(1f))
-                        DrawerFooterTrailing(store, disconnected, reducedMotion, onOpenSettings = viewState::openSettings)
+                        if (leftHanded) {
+                            DrawerFooterTrailing(store, disconnected, reducedMotion, onOpenSettings = viewState::openSettings)
+                            Spacer(Modifier.weight(1f))
+                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer)
+                        } else {
+                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer)
+                            Spacer(Modifier.weight(1f))
+                            DrawerFooterTrailing(store, disconnected, reducedMotion, onOpenSettings = viewState::openSettings)
+                        }
                     }
                 }
             }

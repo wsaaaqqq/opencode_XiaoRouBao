@@ -3,6 +3,9 @@
     <!-- Appearance -->
     <string name="settings_appearance_title">Appearance</string>
     <string name="settings_appearance_mode_header">Mode</string>
+    <string name="settings_appearance_one_handed_header">One-Handed Mode</string>
+    <string name="settings_appearance_one_handed_right">Right</string>
+    <string name="settings_appearance_one_handed_left">Left</string>
     <string name="settings_appearance_theme">Theme</string>
 
     <!-- Appearance › Themes -->

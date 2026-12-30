@@ -10,8 +10,10 @@ import ai.opencode.server.TranscriptCachePersistence
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.diagnostics.PerfFrameSampler
 import ai.opencode.core.diagnostics.PerfTimeline
+import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.observe
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.ThemeSharedKeys
 import ai.opencode.feature.composer.DictationPermissionClient
 import ai.opencode.feature.system.notifications.NotificationPermission
@@ -33,7 +35,9 @@ import android.view.Window
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -181,33 +185,36 @@ class MainActivity : ComponentActivity() {
         setContent {
             val reduceMotion = ai.opencode.core.motion.rememberReduceMotion()
             val coldLaunchReady by store.observe { it.isColdLaunchContentReady }
+            val handedness by remember { shared(SharedKeys.handedness).flow }.collectAsState(initial = ai.opencode.core.sharing.Handedness.Right)
             var launchSceneVisible by remember {
                 mutableStateOf(savedInstanceState == null && !LaunchBloomController.hasCompletedColdLaunch)
             }
-            DevToolsOverlay {
-                androidx.compose.foundation.layout.Box {
-                    AppView(store)
-                    ai.opencode.core.ui.OpenCodeAppTheme {
-                        NoPCUpdater()
-                    }
-                    ai.opencode.devtools.DebugLogBubble(Modifier.fillMaxSize())
-                    AnimatedVisibility(
-                        visible = launchSceneVisible,
-                        exit = fadeOut(
-                            ai.opencode.core.motion.MotionRole.Surface.animation(
-                                phase = ai.opencode.core.motion.MotionPhase.Exit,
-                                reduceMotion = reduceMotion,
-                            ),
-                        ),
-                    ) {
+            CompositionLocalProvider(LocalHandedness provides handedness) {
+                DevToolsOverlay {
+                    androidx.compose.foundation.layout.Box {
+                        AppView(store)
                         ai.opencode.core.ui.OpenCodeAppTheme {
-                            LaunchScene(
-                                contentReady = coldLaunchReady,
-                                onFinished = {
-                                    LaunchBloomController.completeColdLaunch()
-                                    launchSceneVisible = false
-                                },
-                            )
+                            NoPCUpdater()
+                        }
+                        ai.opencode.devtools.DebugLogBubble(Modifier.fillMaxSize())
+                        AnimatedVisibility(
+                            visible = launchSceneVisible,
+                            exit = fadeOut(
+                                ai.opencode.core.motion.MotionRole.Surface.animation(
+                                    phase = ai.opencode.core.motion.MotionPhase.Exit,
+                                    reduceMotion = reduceMotion,
+                                ),
+                            ),
+                        ) {
+                            ai.opencode.core.ui.OpenCodeAppTheme {
+                                LaunchScene(
+                                    contentReady = coldLaunchReady,
+                                    onFinished = {
+                                        LaunchBloomController.completeColdLaunch()
+                                        launchSceneVisible = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }

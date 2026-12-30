@@ -2,6 +2,9 @@ package ai.opencode.feature.voice
 
 import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.MotionFrameAction
+import ai.opencode.core.sharing.Handedness
+import ai.opencode.core.sharing.SharedKeys
+import ai.opencode.core.sharing.shared
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -92,7 +95,8 @@ data class FloatingCallRestArea(
 
     fun frame(place: FloatingCallPlace): Rect {
         val area = bounds
-        val x = FloatingCallDrift.clamp((place.x ?: area.right).toDouble(), area.left.toDouble(), area.right.toDouble())
+        val defaultX = if (shared(SharedKeys.handedness).value == Handedness.Left) area.left else area.right
+        val x = FloatingCallDrift.clamp((place.x ?: defaultX).toDouble(), area.left.toDouble(), area.right.toDouble())
         val y = FloatingCallDrift.clamp((place.y ?: area.bottom).toDouble(), area.top.toDouble(), area.bottom.toDouble())
         return frame(Offset(x.toFloat(), y.toFloat()))
     }

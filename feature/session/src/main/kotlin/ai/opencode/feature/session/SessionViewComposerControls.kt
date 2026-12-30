@@ -1,5 +1,7 @@
 package ai.opencode.feature.session
 
+import ai.opencode.core.sharing.Handedness
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.accessibilityFocusTarget
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.dependencies.dependency
@@ -113,33 +115,43 @@ internal fun SessionComposerEnv.ComposerLeadingControls(expanded: Boolean, recor
     } else {
         Motion.easeOut<Float>(Motion.fadeStandard, if (reducedMotion) 0.0 else Motion.contentDelay, reducedMotion)
     }
+    val leftHanded = LocalHandedness.current == Handedness.Left
     // 9 dp from the + leaves as much air after its ink as the mic leaves before the trailing circle.
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ComposerTunables.leadingSpacing.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // While dictating, the same + turns into the recording's ×.
-        if (recording) AttachmentButton()
         val chips = @Composable {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ComposerTunables.leadingSpacing.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Thinking : model : agent = 1.5 : 4 : 2 of the chips' width.
-                ThinkingButton(Modifier.weight(1.5f))
-                ModelButton(enabled = expanded && !recording, modifier = Modifier.weight(if (agentSelection) 4f else 6f))
-                if (agentSelection) {
-                    key(s.taskIdentity) { AgentButton(Modifier.weight(2f)) }
+                if (leftHanded) {
+                    if (agentSelection) {
+                        key(s.taskIdentity) { AgentButton(Modifier.weight(2f)) }
+                    }
+                    ModelButton(enabled = expanded && !recording, modifier = Modifier.weight(if (agentSelection) 4f else 6f))
+                    ThinkingButton(Modifier.weight(1.5f))
+                } else {
+                    // Thinking : model : agent = 1.5 : 4 : 2 of the chips' width.
+                    ThinkingButton(Modifier.weight(1.5f))
+                    ModelButton(enabled = expanded && !recording, modifier = Modifier.weight(if (agentSelection) 4f else 6f))
+                    if (agentSelection) {
+                        key(s.taskIdentity) { AgentButton(Modifier.weight(2f)) }
+                    }
                 }
             }
         }
+        // While dictating, the same + turns into the recording's ×.
+        if (!leftHanded && recording) AttachmentButton()
         if (morph != null) {
             ComposerKeyboardReveal(morph, recording = recording, fade = fade) { chips() }
         } else if (expanded) {
             chips()
         }
+        if (leftHanded && recording) AttachmentButton()
     }
 }
 

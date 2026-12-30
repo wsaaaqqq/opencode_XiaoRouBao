@@ -6,6 +6,8 @@ import ai.opencode.core.ui.OpenCodeTopBar
 import ai.opencode.core.ui.OpenCodeTopBarBackButton
 import ai.opencode.core.ui.rememberOverscrollIfContentScrolls
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.Handedness
+import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
@@ -112,11 +114,21 @@ import kotlin.math.min
 fun AppearanceSettingsView(store: SettingsStore) {
     val appTheme by remember { shared(ThemeSharedKeys.appTheme).flow }.collectAsState()
     val scheme by remember { shared(ThemeSharedKeys.appearanceColorScheme).flow }.collectAsState()
+    val handedness by remember { shared(SharedKeys.handedness).flow }.collectAsState()
     val isDark = scheme.resolveIsDark(isSystemInDarkTheme())
     val send = { action: HomeSettingsFeature.Action -> store.send(SettingsFeature.Action.Settings(action)) }
     // Back from the Theme picker puts TalkBack back on the Theme row.
     val returnFocus = rememberSettingsReturnFocus(store, page = SettingsPage.Appearance)
     val modeHeader = stringResource(R.string.settings_appearance_mode_header)
+    val oneHandedHeader = stringResource(R.string.settings_appearance_one_handed_header)
+    val oneHandedRight = stringResource(R.string.settings_appearance_one_handed_right)
+    val oneHandedLeft = stringResource(R.string.settings_appearance_one_handed_left)
+    val oneHandedTitle = { handed: Handedness ->
+        when (handed) {
+            Handedness.Right -> oneHandedRight
+            Handedness.Left -> oneHandedLeft
+        }
+    }
 
     SettingsPageScaffold(title = stringResource(R.string.settings_appearance_title), store = store) {
         settingsSection(key = "mode", header = modeHeader) {
@@ -125,6 +137,15 @@ fun AppearanceSettingsView(store: SettingsStore) {
                 selected = scheme,
                 title = { it.title },
                 onSelect = { send(HomeSettingsFeature.Action.AppearanceColorSchemeChanged(it)) },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+        settingsSection(key = "one-handed", header = oneHandedHeader) {
+            SettingsSegmentedControl(
+                options = Handedness.entries,
+                selected = handedness,
+                title = oneHandedTitle,
+                onSelect = { send(HomeSettingsFeature.Action.HandednessChanged(it)) },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }

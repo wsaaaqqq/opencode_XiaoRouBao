@@ -1,5 +1,7 @@
 package ai.opencode.feature.session
 
+import ai.opencode.core.sharing.Handedness
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.openCodeHairline
 import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.motion.Motion
@@ -252,6 +254,7 @@ fun ComposerLayout(
     modifier: Modifier = Modifier,
     inputLineHeight: Float = 0f,
 ) {
+    val leftHanded = LocalHandedness.current == Handedness.Left
     Layout(contents = listOf(input, leading, trailing), modifier = modifier) { (inputs, leadings, trailings), constraints ->
         val p = if (inline != null) 0f else progress().coerceIn(0f, 1f)
         val expanded = p > 0f
@@ -310,11 +313,17 @@ fun ComposerLayout(
             } else {
                 (controls - lines) / 2 * (1 - p) - overflow
             }
-            inputPlaceable.forEach { it.place(inputX.roundToInt(), inputY.roundToInt()) }
-            // The leading row ends 4 dp short of the trailing control: a mic at either end sits in
-            // the slot the dictation bar's ■ takes, so tapping it changes nothing's place.
-            leadingPlaceable.forEach { it.place(0, (controlsY - it.height / 2f).roundToInt()) }
-            trailingPlaceable.forEach { it.place(width - it.width, (controlsY - it.height / 2f).roundToInt()) }
+            if (leftHanded) {
+                inputPlaceable.forEach { it.place((width - inputX - inputWidth).roundToInt(), inputY.roundToInt()) }
+                leadingPlaceable.forEach { it.place(width - it.width, (controlsY - it.height / 2f).roundToInt()) }
+                trailingPlaceable.forEach { it.place(0, (controlsY - it.height / 2f).roundToInt()) }
+            } else {
+                inputPlaceable.forEach { it.place(inputX.roundToInt(), inputY.roundToInt()) }
+                // The leading row ends 4 dp short of the trailing control: a mic at either end sits in
+                // the slot the dictation bar's ■ takes, so tapping it changes nothing's place.
+                leadingPlaceable.forEach { it.place(0, (controlsY - it.height / 2f).roundToInt()) }
+                trailingPlaceable.forEach { it.place(width - it.width, (controlsY - it.height / 2f).roundToInt()) }
+            }
         }
     }
 }

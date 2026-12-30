@@ -6,6 +6,7 @@ import ai.opencode.core.R as CoreR
 import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.sharing.Handedness
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
@@ -13,6 +14,7 @@ import ai.opencode.core.store.observe
 import ai.opencode.core.ui.AccessibilityFocusTarget
 import ai.opencode.core.ui.appFormattingLocale
 import ai.opencode.core.ui.OpenCodeColors
+import ai.opencode.core.ui.LocalHandedness
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
@@ -212,29 +214,14 @@ internal fun SessionHeaderControls(
     // A draft keeps the session menu's place, so the menu fading in as its session arrives moves nothing.
     val holdsSessionMenuSlot = onCatchUpOpen == null && model.isDraft
 
-    // A Material top app bar: start-aligned title, plain icon buttons, 64 dp tall.
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp)
-            // Measured with the card's top inset, so the scrolled bar and the transcript's top
-            // clear the whole header.
-            .onSizeChanged { onHeaderHeight(with(density) { it.height.toDp().value }) }
-            .padding(top = if (onCatchUpOpen == null) 0.dp else CATCH_UP_COMPOSER_INSET.dp)
-            .heightIn(min = TOP_APP_BAR_HEIGHT),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val leftHanded = LocalHandedness.current == Handedness.Left
+    val navigation: @Composable () -> Unit = {
         when {
             onBack != null -> BackControl(onBack)
             onCatchUpOpen == null -> navigationIcon()
         }
-        Box(
-            Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            HeaderTitle(store, model, listContext, onCatchUpOpen, reducedMotion)
-        }
+    }
+    val trailing: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
             model.backToRootID?.let { rootID ->
                 FloatingControl(SFSymbol.ArrowUturnBackward, stringResource(R.string.session_back_to_main_description)) { store.send(Action.FamilyPicked(rootID)) }
@@ -248,6 +235,39 @@ internal fun SessionHeaderControls(
                 ) { SessionMenuButton(store, model, listContext) }
                 holdsSessionMenuSlot -> Spacer(Modifier.size(headerButtonSize).clearAndSetSemantics {})
             }
+        }
+    }
+    // A Material top app bar: start-aligned title, plain icon buttons, 64 dp tall.
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            // Measured with the card's top inset, so the scrolled bar and the transcript's top
+            // clear the whole header.
+            .onSizeChanged { onHeaderHeight(with(density) { it.height.toDp().value }) }
+            .padding(top = if (onCatchUpOpen == null) 0.dp else CATCH_UP_COMPOSER_INSET.dp)
+            .heightIn(min = TOP_APP_BAR_HEIGHT),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leftHanded) {
+            trailing()
+            Box(
+                Modifier.weight(1f),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                HeaderTitle(store, model, listContext, onCatchUpOpen, reducedMotion)
+            }
+            navigation()
+        } else {
+            navigation()
+            Box(
+                Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                HeaderTitle(store, model, listContext, onCatchUpOpen, reducedMotion)
+            }
+            trailing()
         }
     }
 }
