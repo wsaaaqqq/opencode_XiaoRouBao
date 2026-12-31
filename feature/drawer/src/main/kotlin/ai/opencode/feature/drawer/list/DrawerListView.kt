@@ -21,6 +21,7 @@ import ai.opencode.feature.drawer.style.DrawerEmptyPinDropZone
 import ai.opencode.feature.drawer.style.DrawerHeaderScrollState
 import ai.opencode.feature.drawer.style.DrawerSectionHeaderKind
 import ai.opencode.feature.drawer.style.DrawerTunables
+import ai.opencode.feature.drawer.statusSnapshot
 import ai.opencode.feature.drawer.visibleSessions
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.model.OpenCodeProject
@@ -262,11 +263,20 @@ fun DrawerListView(
                     .sortedBy { it.session.updatedAt }
                     .map { DrawerListItem.Session(it.session.id) }
             }
+            DrawerPhoneFilter.NewMessages -> {
+                val state = homeState.value
+                val status = state.statusSnapshot()
+                state.visibleSessions
+                    .filter { status.needsCatchUp(it) }
+                    .sortedBy { it.updatedAt }
+                    .map { DrawerListItem.Session(it.id) }
+            }
         }
         val footer = when (phoneFilter) {
             DrawerPhoneFilter.All -> model.footer
             DrawerPhoneFilter.Pinned -> null
             DrawerPhoneFilter.Project -> projectFilterView?.footer
+            DrawerPhoneFilter.NewMessages -> null
         }
         if (footer != null) listOf(DrawerListItem.Footer) + items else items
     }

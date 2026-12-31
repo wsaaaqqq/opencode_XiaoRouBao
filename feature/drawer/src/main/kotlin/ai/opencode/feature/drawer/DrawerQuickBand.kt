@@ -53,18 +53,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** Which phone drawer group the scrolling area shows. */
-enum class DrawerPhoneFilter { All, Pinned, Project }
+enum class DrawerPhoneFilter { All, Pinned, Project, NewMessages }
 
 private data class DrawerQuickCounts(
     val pinned: Int = 0,
     val project: Int = 0,
+    val newMessages: Int = 0,
 )
 
 private val QuickButtonShape = RoundedCornerShape(OpenCodeRadius.panel)
 
 /**
  * The phone drawer's fixed rows above the New Session / Floating Ball / Settings row:
- * Pinned | Project Sessions, and the all-sessions filter field.
+ * Pinned | Project Sessions | New Messages, and the all-sessions filter field.
  */
 @Composable
 internal fun DrawerQuickBand(
@@ -82,9 +83,11 @@ internal fun DrawerQuickBand(
         // The quick filters' counts stay their own totals while the all-sessions filter is typed.
         val unfiltered = if (state.search.isBlank()) state else state.copy(search = "")
         val currentProject = unfiltered.drawerSessionProject()
+        val status = unfiltered.statusSnapshot()
         DrawerQuickCounts(
             pinned = unfiltered.drawerSessions.pinned.size,
             project = if (currentProject == null) 0 else unfiltered.visibleSessions.count { it.projectID == currentProject.id },
+            newMessages = unfiltered.visibleSessions.count { status.needsCatchUp(it) },
         )
     }
     // Keep the floating call aware of the drawer even though its call button lives in the composer now.
@@ -110,7 +113,6 @@ internal fun DrawerQuickBand(
                 label = stringResource(R.string.drawer_section_pinned),
                 count = counts.pinned,
                 selected = filter == DrawerPhoneFilter.Pinned && searchText.isBlank(),
-                icon = { OpenCodeIcon(SFSymbol.Pin, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.secondaryText) },
                 onClick = { onFilterChange(DrawerPhoneFilter.Pinned) },
                 modifier = Modifier.weight(1f).testTag("drawer-filter-pinned"),
             )
@@ -119,9 +121,15 @@ internal fun DrawerQuickBand(
                 count = counts.project,
                 selected = filter == DrawerPhoneFilter.Project && searchText.isBlank(),
                 enabled = project != null,
-                icon = { OpenCodeIcon(SFSymbol.Folder, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.secondaryText) },
                 onClick = { onFilterChange(DrawerPhoneFilter.Project) },
                 modifier = Modifier.weight(1f).testTag("drawer-filter-project"),
+            )
+            DrawerQuickButton(
+                label = stringResource(R.string.drawer_new_messages),
+                count = counts.newMessages,
+                selected = filter == DrawerPhoneFilter.NewMessages && searchText.isBlank(),
+                onClick = { onFilterChange(DrawerPhoneFilter.NewMessages) },
+                modifier = Modifier.weight(1f).testTag("drawer-filter-new-messages"),
             )
         }
         DrawerAllSessionsField(
@@ -241,7 +249,6 @@ private fun DrawerQuickButton(
     label: String,
     count: Int,
     selected: Boolean,
-    icon: @Composable () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -262,7 +269,6 @@ private fun DrawerQuickButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            icon()
             Text(
                 label,
                 style = OpenCodeTextStyles.footnote.copy(fontWeight = FontWeight.Medium),
