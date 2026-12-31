@@ -18,6 +18,7 @@ import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.OpenCodeServerEvent
 import ai.opencode.server.model.OpenCodeHomeSnapshot
 import ai.opencode.server.model.OpenCodePendingRequests
+import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeSession
 import ai.opencode.server.model.OpenCodeSessionFamily
 import ai.opencode.server.model.OpenCodeTranscriptItem
@@ -77,7 +78,8 @@ class SelectedTranscriptCancellationTests {
             session("slow", 20),
             session("home", 10),
         )
-        var state = HomeFeature.State(server, OpenCodeHomeSnapshot(emptyList(), sessions, emptySet())).connected()
+        val project = OpenCodeProject(id = "p", name = "project", directory = "/project")
+        var state = HomeFeature.State(server, OpenCodeHomeSnapshot(listOf(project), sessions, emptySet())).connected()
         state = state.openingDetail(sessions[2], cachedItems = emptyList())
         return state.copy(transcriptCache = state.transcriptCache + ("other" to listOf(text("o1", "Other"))))
     }

@@ -450,9 +450,10 @@ class HomeFeatureTestsNavigation {
         for (isReconnecting in listOf(false, true)) homeTest { h ->
             val server = OpenCodeServer(url = "https://saved.example", username = "kit", password = "secret")
             val session = OpenCodeSession(id = "ses_cached", serverTitle = "Cached work", projectID = "proj_cached", directory = "/work", updatedAt = date(1_000))
+            val project = OpenCodeProject(id = "proj_cached", name = "work", directory = "/work")
             val items = listOf<OpenCodeTranscriptItem>(OpenCodeTranscriptItem.UserText(id = "m_cached", text = "Cached message"))
             val state = h.state {
-                val base = HomeFeature.State(server, snapshot(listOf(session), active = setOf(session.id)))
+                val base = HomeFeature.State(server, snapshot(listOf(session), active = setOf(session.id), projects = listOf(project)))
                 base.copy(
                     connection = base.connection.copy(
                         connectionStatus = if (isReconnecting) HomeConnectionFeature.State.ConnectionStatus.reconnecting
@@ -466,7 +467,7 @@ class HomeFeatureTestsNavigation {
             store.send(Action.SessionTapped(session.id)) {
                 it.copy(
                     detailGeneration = 2,
-                    sessionDetail = h.state { SessionFeature.State.session(server, session, cachedItems = items, isRunning = true, navigationID = 2) }
+                    sessionDetail = h.state { SessionFeature.State.session(server, session, projects = listOf(project), cachedItems = items, isRunning = true, navigationID = 2) }
                         .copy(newMessagesBaseline = setOf("m_cached")).withRequestsConnectionIsAvailable(false),
                     sessionReadDates = it.sessionReadDates + (it.key(session.id) to session.updatedAt),
                     lastViewedSessionIDs = it.lastViewedSessionIDs + (server.persistenceID to session.id),
@@ -480,7 +481,7 @@ class HomeFeatureTestsNavigation {
                 store.send(Action.NewSessionTapped) {
                     h.state { it.rememberingSession() }.copy(
                         detailGeneration = 3,
-                        sessionDetail = h.state { SessionFeature.State.draft(server, draftProject = null, projects = emptyList(), navigationID = 3) }
+                        sessionDetail = h.state { SessionFeature.State.draft(server, draftProject = project, projects = listOf(project), navigationID = 3) }
                             .withRequestsConnectionIsAvailable(false),
                     )
                 }

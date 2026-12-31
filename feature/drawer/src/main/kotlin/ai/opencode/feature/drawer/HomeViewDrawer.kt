@@ -75,6 +75,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,6 +148,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /*
  * The drawer's chrome (its title, which is the server switcher; New Session, Floating Ball and
@@ -542,9 +553,23 @@ fun HomeDrawer(
                                 onToggle = { store.send(HomeFeature.Action.DebugBubbleChanged(!debugBubble)) },
                             )
                             DrawerFooterSettings(onOpenSettings = viewState::openSettings)
-                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer, modifier = Modifier.weight(1f), compact = true)
+                            DrawerNewSessionButton(
+                                enabled = !disconnected,
+                                onClick = viewState::startNewSessionFromDrawer,
+                                onTemporary = viewState::startTemporaryNewSession,
+                                onDefaultProject = viewState::editDefaultProject,
+                                modifier = Modifier.weight(1f),
+                                compact = true,
+                            )
                         } else {
-                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer, modifier = Modifier.weight(1f), compact = true)
+                            DrawerNewSessionButton(
+                                enabled = !disconnected,
+                                onClick = viewState::startNewSessionFromDrawer,
+                                onTemporary = viewState::startTemporaryNewSession,
+                                onDefaultProject = viewState::editDefaultProject,
+                                modifier = Modifier.weight(1f),
+                                compact = true,
+                            )
                             FloatingBallQuickButton()
                             DebugBubbleQuickButton(
                                 on = debugBubble,
@@ -563,9 +588,19 @@ fun HomeDrawer(
                         if (leftHanded) {
                             DrawerFooterTrailing(store, disconnected, reducedMotion, onOpenSettings = viewState::openSettings)
                             Spacer(Modifier.weight(1f))
-                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer)
+                            DrawerNewSessionButton(
+                                enabled = !disconnected,
+                                onClick = viewState::startNewSessionFromDrawer,
+                                onTemporary = viewState::startTemporaryNewSession,
+                                onDefaultProject = viewState::editDefaultProject,
+                            )
                         } else {
-                            DrawerNewSessionButton(enabled = !disconnected, onClick = viewState::startNewSessionFromDrawer)
+                            DrawerNewSessionButton(
+                                enabled = !disconnected,
+                                onClick = viewState::startNewSessionFromDrawer,
+                                onTemporary = viewState::startTemporaryNewSession,
+                                onDefaultProject = viewState::editDefaultProject,
+                            )
                             Spacer(Modifier.weight(1f))
                             DrawerFooterTrailing(store, disconnected, reducedMotion, onOpenSettings = viewState::openSettings)
                         }
@@ -659,63 +694,232 @@ fun HomeDeleteConfirmation(store: StoreOf<HomeFeature.State, HomeFeature.Action>
     )
 }
 
+private enum class NewSessionOption { Temporary, DefaultProject }
+
+private val NewSessionOptionHeight = 40.dp
+private val NewSessionMenuGap = 8.dp
+private val NewSessionOptionGap = 8.dp
+private val NewSessionDragThreshold = 36.dp
+
 /**
  * New Session's pill. The symbol's ink sits as far from the pill's leading end as from its top at
  * every text size, so its leading padding shrinks as the symbol grows; the trailing stays
  * `footerPadding`. Disconnected, the label dims (not the capsule) and it takes no taps.
+ *
+ * Pressing and dragging up reveals [NewSessionOption.Temporary] and
+ * [NewSessionOption.DefaultProject] above the pill; releasing on one picks it, while a plain tap
+ * starts a session in the current project.
  */
 @Composable
-private fun DrawerNewSessionButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+private fun DrawerNewSessionButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onTemporary: () -> Unit,
+    onDefaultProject: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
     val colors = OpenCodeTheme.colors
+    val density = LocalDensity.current
+    val leftHanded = LocalHandedness.current == Handedness.Left
     // The label caps at accessibility1 (28 sp over 17 sp body).
-    val fontScale = min(LocalDensity.current.fontScale, 28f / 17f)
+    val fontScale = min(density.fontScale, 28f / 17f)
     val glyph = 17f * fontScale
     val height = DrawerTunables.footerHeight.value
     val bearing = DrawerTunables.footerGlyphBearing.value * glyph / 17f
     val rise = DrawerTunables.footerGlyphRise.value * glyph / 17f
     val tint = if (enabled) colors.text else colors.tertiaryText
     val newSession = stringResource(R.string.drawer_new_session)
+    val temporaryLabel = stringResource(R.string.drawer_new_session_temporary)
+    val defaultProjectLabel = stringResource(R.string.drawer_new_session_default_project)
+    val haptics = remember { dependency(HapticsClient) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnTemporary by rememberUpdatedState(onTemporary)
+    val currentOnDefaultProject by rememberUpdatedState(onDefaultProject)
+    var dragMenuVisible by remember { mutableStateOf(false) }
+    var dragOption by remember { mutableStateOf<NewSessionOption?>(null) }
+    val menuGapPx = with(density) { NewSessionMenuGap.toPx() }
+    val optionHeightPx = with(density) { NewSessionOptionHeight.toPx() }
+    val optionGapPx = with(density) { NewSessionOptionGap.toPx() }
+    val thresholdPx = with(density) { NewSessionDragThreshold.toPx() }
+
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            Surface(
+                // The desktop's floating control: the popover fill, hairline ring and a soft shadow, at the
+                // floating panels' radius so the tall footer buttons don't read as keys.
+                shape = RoundedCornerShape(OpenCodeRadius.panel),
+                color = OpenCodeSurfaces.color,
+                border = OpenCodeSurfaces.border,
+                shadowElevation = OpenCodeSurfaces.raisedShadow,
+                contentColor = tint,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(enabled) {
+                        if (!enabled) return@pointerInput
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var dragging = false
+                            var selected: NewSessionOption? = null
+                            down.consume()
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) {
+                                        dragMenuVisible = false
+                                        dragOption = null
+                                        if (dragging) {
+                                            when (selected) {
+                                                NewSessionOption.Temporary -> currentOnTemporary()
+                                                NewSessionOption.DefaultProject -> currentOnDefaultProject()
+                                                null -> Unit
+                                            }
+                                        } else {
+                                            currentOnClick()
+                                        }
+                                        change.consume()
+                                        break
+                                    }
+                                    val dy = change.position.y - down.position.y
+                                    if (!dragging && -dy >= thresholdPx) {
+                                        dragging = true
+                                        dragMenuVisible = true
+                                        haptics.play(Haptic.selection)
+                                    }
+                                    if (dragging) {
+                                        val next = newSessionOptionAt(
+                                            y = change.position.y,
+                                            menuGapPx = menuGapPx,
+                                            optionHeightPx = optionHeightPx,
+                                            optionGapPx = optionGapPx,
+                                        )
+                                        if (next != selected) {
+                                            selected = next
+                                            dragOption = next
+                                            if (next != null) haptics.play(Haptic.selection)
+                                        }
+                                        change.consume()
+                                    }
+                                }
+                            } finally {
+                                dragMenuVisible = false
+                                dragOption = null
+                            }
+                        }
+                    }
+                    .openCodeTapTarget()
+                    .testTag("drawer-new-session")
+                    .clearAndSetSemantics {
+                        contentDescription = newSession
+                        role = Role.Button
+                        if (!enabled) disabled()
+                        onClick { if (enabled) currentOnClick(); true }
+                        customActions = listOf(
+                            CustomAccessibilityAction(temporaryLabel) {
+                                if (enabled) currentOnTemporary()
+                                true
+                            },
+                            CustomAccessibilityAction(defaultProjectLabel) {
+                                if (enabled) currentOnDefaultProject()
+                                true
+                            },
+                        )
+                    },
+            ) {
+                Row(
+                    Modifier
+                        .heightIn(min = DrawerTunables.footerHeight)
+                        .padding(
+                            start = if (compact) 8.dp else max(4f, (height - glyph) / 2 - bearing).dp,
+                            end = if (compact) 8.dp else DrawerTunables.footerPadding,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+                ) {
+                    OpenCodeIcon(
+                        SFSymbol.SquareAndPencil,
+                        contentDescription = null,
+                        size = glyph.dp,
+                        tint = tint,
+                        modifier = Modifier.offset(y = -rise.dp),
+                    )
+                    Text(
+                        newSession,
+                        style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium),
+                        color = tint,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (dragMenuVisible) {
+                NewSessionDragMenu(
+                    option = dragOption,
+                    temporaryLabel = temporaryLabel,
+                    defaultProjectLabel = defaultProjectLabel,
+                )
+            }
+        },
+    ) { measurables, constraints ->
+        val button = measurables[0].measure(constraints)
+        val minMenuWidth = with(density) { 116.dp.roundToPx() }
+        val menuWidth = max(button.width, minMenuWidth)
+        val menu = measurables.getOrNull(1)?.measure(Constraints(minWidth = menuWidth, maxWidth = menuWidth))
+        layout(button.width, button.height) {
+            button.place(0, 0)
+            menu?.place(
+                x = if (leftHanded) button.width - menu.width else 0,
+                y = -menu.height - menuGapPx.roundToInt(),
+            )
+        }
+    }
+}
+
+/** Which drag-up option [y] (in the button's local coordinates) is over, if any. */
+private fun newSessionOptionAt(y: Float, menuGapPx: Float, optionHeightPx: Float, optionGapPx: Float): NewSessionOption? {
+    val bottomTop = -(menuGapPx + optionHeightPx)
+    val bottomBottom = -menuGapPx
+    val topTop = bottomTop - optionGapPx - optionHeightPx
+    val topBottom = bottomTop - optionGapPx
+    return when {
+        y in bottomTop..bottomBottom -> NewSessionOption.Temporary
+        y in topTop..topBottom -> NewSessionOption.DefaultProject
+        else -> null
+    }
+}
+
+@Composable
+private fun NewSessionDragMenu(
+    option: NewSessionOption?,
+    temporaryLabel: String,
+    defaultProjectLabel: String,
+) {
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(NewSessionOptionGap),
+    ) {
+        NewSessionDragOption(defaultProjectLabel, selected = option == NewSessionOption.DefaultProject)
+        NewSessionDragOption(temporaryLabel, selected = option == NewSessionOption.Temporary)
+    }
+}
+
+@Composable
+private fun NewSessionDragOption(label: String, selected: Boolean) {
     Surface(
-        // The desktop's floating control: the popover fill, hairline ring and a soft shadow, at the
-        // floating panels' radius so the tall footer buttons don't read as keys.
         shape = RoundedCornerShape(OpenCodeRadius.panel),
-        color = OpenCodeSurfaces.color,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else OpenCodeSurfaces.color,
         border = OpenCodeSurfaces.border,
         shadowElevation = OpenCodeSurfaces.raisedShadow,
-        contentColor = tint,
-        modifier = modifier
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .openCodeTapTarget()
-            .testTag("drawer-new-session")
-            .clearAndSetSemantics {
-                contentDescription = newSession
-                role = Role.Button
-                if (!enabled) disabled()
-                onClick { onClick(); true }
-            },
+        contentColor = OpenCodeTheme.colors.text,
+        modifier = Modifier.fillMaxWidth().height(NewSessionOptionHeight),
     ) {
-        Row(
-            Modifier
-                .heightIn(min = DrawerTunables.footerHeight)
-                .padding(
-                    start = if (compact) 8.dp else max(4f, (height - glyph) / 2 - bearing).dp,
-                    end = if (compact) 8.dp else DrawerTunables.footerPadding,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
-        ) {
-            OpenCodeIcon(
-                SFSymbol.SquareAndPencil,
-                contentDescription = null,
-                size = glyph.dp,
-                tint = tint,
-                modifier = Modifier.offset(y = -rise.dp),
-            )
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                newSession,
-                style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium),
-                color = tint,
+                label,
+                style = OpenCodeTextStyles.footnote.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

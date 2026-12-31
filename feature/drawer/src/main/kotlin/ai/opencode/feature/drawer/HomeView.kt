@@ -153,6 +153,8 @@ fun HomeView(
     HomeDeleteConfirmation(store)
     // Hosted on Home, so a row's rename prompt survives the drawer closing under it.
     HomeRenameDialog(store)
+    // New Session's drag-up project choices: pick Temporary's / Default Project's project.
+    DrawerProjectPickerHost(store)
     // Report a Problem and its toast.
     TraceUploadsHost(store.rememberScope({ it.traces }, HomeFeature.Action::Traces))
 }

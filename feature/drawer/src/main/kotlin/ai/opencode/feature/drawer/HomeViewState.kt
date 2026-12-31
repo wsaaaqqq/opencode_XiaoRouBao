@@ -158,6 +158,18 @@ class HomeViewState internal constructor(
         store.send(HomeFeature.Action.NewSessionTapped)
     }
 
+    /** New Session dragged up to Temporary: use or choose the server's default project. */
+    fun startTemporaryNewSession() {
+        keyboardHold?.cardWillChange()
+        closeSessionDrawer()
+        store.send(HomeFeature.Action.NewSessionTemporaryTapped)
+    }
+
+    /** New Session dragged up to Default Project: change the saved default project only. */
+    fun editDefaultProject() {
+        store.send(HomeFeature.Action.NewSessionDefaultProjectTapped)
+    }
+
     /** + on a project's header in the drawer. */
     fun startNewSessionInProject(directory: String) {
         keyboardHold?.cardWillChange()

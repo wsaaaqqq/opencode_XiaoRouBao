@@ -32,6 +32,7 @@ import ai.opencode.feature.settings.whatsnew.all
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
+import ai.opencode.server.ServerSharedKeys
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import ai.opencode.server.model.OpenCodePendingRequests
 import ai.opencode.server.model.OpenCodeProject
@@ -274,6 +275,7 @@ class WhatsNewTests {
     @Test
     fun tryItKeepsASavedDraftsWordsAndTypesThePromptBelowThem() = homeTest { h ->
         val projects = listOf(OpenCodeProject(id = "p1", name = "web", directory = "/srv/web"))
+        h.setShared(ServerSharedKeys.defaultProjectByServer, mapOf(server.persistenceID to projects[0].directory))
         h.composerPersistence.scheduleDraft(server.persistenceID, null, null, DraftState(text = "Half a thought"))
         val state = h.home(projects).copy(sessionDetail = null).presentingWhatsNew()
         val generation = state.detailGeneration

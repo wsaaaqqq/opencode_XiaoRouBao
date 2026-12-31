@@ -1,6 +1,5 @@
 package ai.opencode.feature.drawer
 
-import ai.opencode.core.experiments.ExperimentalFeatures
 import ai.opencode.core.log.CallTrigger
 import ai.opencode.core.dependencies.Clock
 import ai.opencode.core.dependencies.DateClient
@@ -11,7 +10,6 @@ import ai.opencode.core.experiments.key
 import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticsClient
 import ai.opencode.core.log.AppLog
-import ai.opencode.core.sharing.ExperimentalFeature
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.strings.localized
 import ai.opencode.core.store.Effect
@@ -143,13 +141,15 @@ internal fun HomeFeature.reduceDrawer(state: State, action: Action): HomeReduced
             return Reduced(s)
         }
 
-        Action.NewSessionTapped -> {
-            // A draft is local; the server is only needed on first send. Only a confirmed outage blocks it.
-            if (state.connectionStatus == HomeConnectionFeature.State.ConnectionStatus.disconnected) return Reduced(state)
-            val listsOwnProject = dependency(ExperimentalFeatures)(ExperimentalFeature.sessionList) && state.drawerProjectServer == null
-            val project = if (listsOwnProject) state.drawerProject else null
-            return Reduced(state.leavingCatchUp().openingDraft(directory = project?.directory, reason = "you tapped New Session"))
-        }
+        // The drag-up New Session project choices: pick a project for Temporary / Default Project.
+        Action.NewSessionTapped,
+        Action.NewSessionTemporaryTapped,
+        Action.NewSessionDefaultProjectTapped,
+        is Action.DrawerProjectPickerFilterChanged,
+        is Action.DrawerProjectPicked,
+        Action.DrawerProjectPickerDismissed,
+        is Action.DrawerProjectFolderBrowser -> return reduceNewSession(state, action)
+            ?: Reduced(state)
 
         is Action.NewSessionInProjectTapped -> {
             if (state.connectionStatus == HomeConnectionFeature.State.ConnectionStatus.disconnected) return Reduced(state)

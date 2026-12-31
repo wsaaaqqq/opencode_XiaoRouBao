@@ -473,6 +473,16 @@ object ServerSharedKeys {
     /** Every server you've connected to, most recent first. */
     val savedServers = SharedKey.keychain<List<OpenCodeServer>>("saved-servers", emptyList())
 
+    /**
+     * Each server's default project directory (`persistenceID` → directory), picked from New
+     * Session's drag-up options. Temporary new sessions create in it.
+     */
+    val defaultProjectByServer = SharedKey.fileStorage<Map<String, String>>(
+        FileDirectory.Documents,
+        "default-projects.json",
+        emptyMap(),
+    )
+
     /** Agent Selection: the primary agents last listed, for Settings › Composer › Default Agent. */
     val knownPrimaryAgents = SharedKey.fileStorage<List<ai.opencode.server.model.OpenCodeAutocompleteAgent>>(
         FileDirectory.Documents,

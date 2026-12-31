@@ -54,6 +54,8 @@
     <string name="drawer_section_open">Open</string>
     <string name="drawer_project_sessions">Project</string>
     <string name="drawer_new_messages">New</string>
+    <string name="drawer_new_session_temporary">Temporary</string>
+    <string name="drawer_new_session_default_project">Default Project</string>
     <string name="drawer_section_today">Today</string>
     <string name="drawer_section_older">Older</string>
     <string name="drawer_show_all">Show All</string>

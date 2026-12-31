@@ -48,6 +48,7 @@ import java.util.UUID
 private object SessionDetailSlot
 private object SettingsSlot
 private object SubagentStackSlot
+private object DrawerProjectFolderBrowserSlot
 
 internal fun HomeFeature.builtBody(): Reducer<State, Action> {
     val full = fullBody()
@@ -84,6 +85,17 @@ internal fun HomeFeature.builtBody(): Reducer<State, Action> {
  * closes, so its dots stay while you read and the drawer's row leaves on the way back.
  */
 private fun HomeFeature.fullBody(): Reducer<State, Action> =
+    ifLet<State, Action, FolderBrowserFeature.State, FolderBrowserFeature.Action>(
+        id = DrawerProjectFolderBrowserSlot,
+        parent = settingsBody(),
+        state = { it.drawerProjectFolderBrowser },
+        setState = { s: State, c: FolderBrowserFeature.State? -> s.copy(drawerProjectFolderBrowser = c) },
+        action = { (it as? Action.DrawerProjectFolderBrowser)?.action },
+        embed = Action::DrawerProjectFolderBrowser,
+        child = FolderBrowserFeature(),
+    )
+
+private fun HomeFeature.settingsBody(): Reducer<State, Action> =
     ifLet<State, Action, SettingsFeature.State, SettingsFeature.Action>(
         id = SettingsSlot,
         parent = homeReducers(),

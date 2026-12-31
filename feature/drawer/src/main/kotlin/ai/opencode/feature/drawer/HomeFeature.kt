@@ -137,6 +137,10 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         val drawerProject: OpenCodeProject? = null,
         /** The other saved server [drawerProject] belongs to; null for this server's. */
         val drawerProjectServer: OpenCodeServer? = null,
+        /** The project picker over Home for New Session's default/temporary project choice. */
+        val drawerProjectPicker: DrawerProjectPicker? = null,
+        /** Folder browser backing [drawerProjectPicker]; cleared with it. */
+        val drawerProjectFolderBrowser: FolderBrowserFeature.State? = null,
         val otherServerReads: Map<String, Instant> = emptyMap(),
         /** Mirror of `SharedKeys.lastViewedSessionIDs`. */
         val lastViewedSessionIDs: Map<String, String> = emptyMap(),
@@ -690,6 +694,14 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         /** The drawer visually reached the other edge: its haptic. */
         data class SessionDrawerArrived(val isOpen: Boolean) : Action
         data object NewSessionTapped : Action
+        /** New Session dragged up to Temporary: use (or choose) the server's default project. */
+        data object NewSessionTemporaryTapped : Action
+        /** New Session dragged up to Default Project: change the saved default project only. */
+        data object NewSessionDefaultProjectTapped : Action
+        data class DrawerProjectPickerFilterChanged(val text: String) : Action
+        data class DrawerProjectPicked(val directory: String) : Action
+        data object DrawerProjectPickerDismissed : Action
+        data class DrawerProjectFolderBrowser(val action: PresentationAction<FolderBrowserFeature.Action>) : Action
         /** A computer paired for the first time: open the drawer on its sessions. */
         data object PairedComputerOpened : Action
         /** The install's first computer paired: a ready session in its latest project, with starter prompts. */
