@@ -42,8 +42,12 @@ import ai.opencode.feature.settings.servers.PairingScannerView
 import ai.opencode.feature.system.clienttools.ClientToolsFeature
 import ai.opencode.feature.transcript.TranscriptMediaProviders
 import ai.opencode.server.OpenCodeServer
+import ai.opencode.server.ServerBackupCodec
 import ai.opencode.server.clienttools.ClientTool
 import ai.opencode.server.friendlyName
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,6 +107,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -370,6 +375,22 @@ private val COLUMN_WIDTH = 520.dp
 private fun PairingActionsButtons(store: StoreOf<AppFeature.State, AppFeature.Action>) {
     val progress by store.observe { it.connectionProgressLabel }
     val colors = OpenCodeTheme.colors
+    val context = LocalContext.current
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val input = context.contentResolver.openInputStream(uri) ?: error("无法打开备份文件")
+            ServerBackupCodec.decode(input.bufferedReader(Charsets.UTF_8).use { it.readText() }).getOrThrow()
+        }.onSuccess { servers ->
+            store.send(AppFeature.Action.ServerBackupImported(servers))
+        }.onFailure { error ->
+            Toast.makeText(
+                context,
+                context.getString(R.string.app_connection_import_backup_failed, error.message.orEmpty()),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PairingActionButton(
             onClick = { store.send(AppFeature.Action.AddServerTapped) },
@@ -393,6 +414,13 @@ private fun PairingActionsButtons(store: StoreOf<AppFeature.State, AppFeature.Ac
                 Text(stringResource(R.string.app_connection_scan_pairing_code), style = PairingActionLabel, textAlign = TextAlign.Center)
             }
         }
+        PairingActionButton(
+            onClick = { importLauncher.launch(arrayOf("*/*")) },
+            enabled = progress == null,
+            container = OpenCodeSurfaces.neutralFill,
+            content = colors.text,
+            border = OpenCodeSurfaces.border,
+        ) { Text(stringResource(R.string.app_connection_import_backup), style = PairingActionLabel, textAlign = TextAlign.Center) }
     }
 }
 

@@ -13,6 +13,8 @@
     <string name="app_connection_intro_returning">继续上次的会话，或配对另一台电脑。</string>
     <string name="app_connection_enter_manually">手动输入服务器</string>
     <string name="app_connection_scan_pairing_code">扫描配对码</string>
+    <string name="app_connection_import_backup">导入服务器备份</string>
+    <string name="app_connection_import_backup_failed">导入失败：%1$s</string>
 
     <!-- Saved servers -->
     <string name="app_servers_connecting_description">正在连接</string>

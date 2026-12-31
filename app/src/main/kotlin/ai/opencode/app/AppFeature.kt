@@ -489,6 +489,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
         data class ServerTapped(val server: OpenCodeServer) : Action
         data object ReturnToServerTapped : Action
         data class ServerDeleted(val server: OpenCodeServer) : Action
+        data class ServerBackupImported(val servers: List<OpenCodeServer>) : Action
         data object ScanPairingCodeTapped : Action
         data object ScannerDismissed : Action
         data object PastePairingCodeTapped : Action
@@ -666,6 +667,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
         is Action.ServerTapped -> selectServer(action.server, state)
         Action.ReturnToServerTapped -> state.returnServer?.let { selectServer(it, state) } ?: Reduced(state)
         is Action.ServerDeleted -> serverDeleted(state, action.server)
+        is Action.ServerBackupImported -> importServerBackup(action.servers, state)
         Action.ScanPairingCodeTapped -> cancelConnection(beginScanningPairingCode(state.copy(pasteError = null)))
         Action.ScannerDismissed -> {
             val next = state.copy(isScanningPairingCode = false)
@@ -783,6 +785,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
         is HomeFeature.DelegateAction.ServerRenamed -> Reduced(renameServer(action.server, action.name, state))
         is HomeFeature.DelegateAction.EditServerRequested -> Reduced(editServer(action.server, state))
         is HomeFeature.DelegateAction.ServerRemovalConfirmed -> serverDeleted(state, action.server)
+        is HomeFeature.DelegateAction.ServerBackupImported -> importServerBackup(action.servers, state)
         HomeFeature.DelegateAction.PairServerRequested -> Reduced(beginScanningPairingCode(state))
         HomeFeature.DelegateAction.AddServerRequested -> Reduced(beginNewServer(state))
     }

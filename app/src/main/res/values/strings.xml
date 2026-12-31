@@ -15,6 +15,8 @@
     <string name="app_connection_intro_returning">Pick up where you left off, or pair another computer.</string>
     <string name="app_connection_enter_manually">Enter a Server Manually</string>
     <string name="app_connection_scan_pairing_code">Scan Pairing Code</string>
+    <string name="app_connection_import_backup">Import Server Backup</string>
+    <string name="app_connection_import_backup_failed">Import failed: %1$s</string>
 
     <!-- Saved servers -->
     <string name="app_servers_connecting_description">Connecting</string>

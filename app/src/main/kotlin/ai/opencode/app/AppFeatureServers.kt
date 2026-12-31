@@ -105,6 +105,28 @@ internal fun cancelConnection(
     ),
 )
 
+/** Restores saved connections from a backup and connects the first imported server. */
+internal fun AppFeature.importServerBackup(
+    servers: List<OpenCodeServer>,
+    state: AppFeature.State,
+): Reduced<AppFeature.State, AppFeature.Action> {
+    val imported = servers.map { server ->
+        server.copy(
+            url = AppFeature.withDefaultScheme(server.url.trim()),
+            username = server.username.trim().ifEmpty { "opencode" },
+            name = server.name?.trim()?.ifEmpty { null },
+        )
+    }.filter { it.url.isNotBlank() }
+    if (imported.isEmpty()) return Reduced(state)
+    val merged = state.savedServers.value.toMutableList()
+    for (server in imported) {
+        val index = merged.indexOfFirst { it.persistenceID == server.persistenceID || it.url == server.url }
+        if (index >= 0) merged[index] = server else merged.add(server)
+    }
+    state.savedServers.set(merged)
+    return selectServer(imported.first(), state)
+}
+
 /** Removing the server in use leaves Home for the saved servers, or the welcome screen when none is left. */
 internal fun serverDeleted(state: AppFeature.State, server: OpenCodeServer): Reduced<AppFeature.State, AppFeature.Action> {
     var next = state

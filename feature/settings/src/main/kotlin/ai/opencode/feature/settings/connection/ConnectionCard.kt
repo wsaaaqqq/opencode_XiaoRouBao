@@ -699,6 +699,9 @@ fun ServerPage(store: SettingsStore) {
                 })
             }
         }
+        item(key = "server-backup", contentType = "settings-section") {
+            SettingsServerBackupSection(send)
+        }
     }
 
     if (renaming) {

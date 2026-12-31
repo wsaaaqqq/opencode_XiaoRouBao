@@ -213,6 +213,15 @@
     <string name="settings_server_rename_message">此名称仅在此 %1$s 上使用。留空则使用“%2$s”。</string>
     <string name="settings_server_status">状态</string>
     <string name="settings_server_status_milliseconds">%1$s · %2$d 毫秒</string>
+    <string name="settings_server_backup_header">服务器备份</string>
+    <string name="settings_server_backup_footer">备份文件包含服务器地址、密码或会话令牌以及自定义请求头，请妥善保管，不要发给他人。卸载重装后导入即可恢复连接，无需重新配对。</string>
+    <string name="settings_server_backup_export">导出服务器连接…</string>
+    <string name="settings_server_backup_import">导入服务器连接…</string>
+    <string name="settings_server_backup_no_servers">没有可导出的服务器连接</string>
+    <string name="settings_server_backup_exported">已导出 %1$d 个服务器连接</string>
+    <string name="settings_server_backup_export_failed">导出失败：%1$s</string>
+    <string name="settings_server_backup_imported">已导入 %1$d 个服务器连接</string>
+    <string name="settings_server_backup_import_failed">导入失败：%1$s</string>
 
     <!-- Servers section -->
     <string name="settings_servers_header">服务器</string>

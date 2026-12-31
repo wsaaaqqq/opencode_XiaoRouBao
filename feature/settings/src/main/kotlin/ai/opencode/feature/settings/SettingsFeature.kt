@@ -162,6 +162,8 @@ class SettingsFeature : Reducer<SettingsFeature.State, SettingsFeature.Action> {
         data object PairServer : SettingsDelegate
         data object AddServer : SettingsDelegate
         data class RemoveServer(val server: OpenCodeServer) : SettingsDelegate
+        /** Restore saved connections from a backup file and connect the first imported server. */
+        data class ImportServerBackup(val servers: List<OpenCodeServer>) : SettingsDelegate
         /** Notifications opened, or the app came back to it. */
         data object NotificationSettingsRequested : SettingsDelegate
         data class NotificationsToggled(val isOn: Boolean) : SettingsDelegate

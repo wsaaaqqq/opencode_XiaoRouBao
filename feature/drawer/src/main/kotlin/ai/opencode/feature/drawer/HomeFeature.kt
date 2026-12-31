@@ -634,6 +634,8 @@ class HomeFeature : Reducer<HomeFeature.State, HomeFeature.Action> {
         data class EditServerRequested(val server: OpenCodeServer) : DelegateAction
         /** Forgets a saved server other than the one in use. */
         data class ServerRemovalConfirmed(val server: OpenCodeServer) : DelegateAction
+        /** Restores saved connections from a backup file and connects the first one. */
+        data class ServerBackupImported(val servers: List<OpenCodeServer>) : DelegateAction
         /** Opens the scanner for another server's pairing code. */
         data object PairServerRequested : DelegateAction
         /** Opens the form for a server entered by address. */

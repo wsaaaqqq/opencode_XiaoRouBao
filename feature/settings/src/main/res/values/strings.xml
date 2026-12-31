@@ -225,6 +225,15 @@
     <string name="settings_server_rename_message">Only this %1$s uses the name. Leave it blank for “%2$s”.</string>
     <string name="settings_server_status">Status</string>
     <string name="settings_server_status_milliseconds">%1$s · %2$d ms</string>
+    <string name="settings_server_backup_header">Server Backup</string>
+    <string name="settings_server_backup_footer">The backup file contains server addresses, passwords or session tokens, and custom headers. Keep it private. Import it after reinstalling to restore connections without pairing again.</string>
+    <string name="settings_server_backup_export">Export Server Connections…</string>
+    <string name="settings_server_backup_import">Import Server Connections…</string>
+    <string name="settings_server_backup_no_servers">No saved server connections to export</string>
+    <string name="settings_server_backup_exported">Exported %1$d server connection(s)</string>
+    <string name="settings_server_backup_export_failed">Export failed: %1$s</string>
+    <string name="settings_server_backup_imported">Imported %1$d server connection(s)</string>
+    <string name="settings_server_backup_import_failed">Import failed: %1$s</string>
 
 
     <!-- Servers section -->

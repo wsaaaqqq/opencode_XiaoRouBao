@@ -148,6 +148,8 @@ internal fun HomeFeature.reduceSettingsScreen(state: State, action: Presentation
             SettingsDelegate.AddServer -> Reduced(state, Effect.send(Action.Delegate(DelegateAction.AddServerRequested)))
             is SettingsDelegate.RemoveServer ->
                 Reduced(state, Effect.send(Action.Delegate(DelegateAction.ServerRemovalConfirmed(delegate.server))))
+            is SettingsDelegate.ImportServerBackup ->
+                Reduced(state.copy(settings = null), Effect.send(Action.Delegate(DelegateAction.ServerBackupImported(delegate.servers))))
             SettingsDelegate.NotificationSettingsRequested -> Reduced(
                 state,
                 Effect.merge(
